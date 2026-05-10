@@ -1,0 +1,424 @@
+<!-- sections/main-product.liquid -->
+{{ 'section-main-product.css' | asset_url | stylesheet_tag }}
+{{ 'component-price.css' | asset_url | stylesheet_tag }}
+
+{%- style -%}
+  .section-{{ section.id }}-padding {
+    padding-top: {{ section.settings.padding_top | times: 0.75 | round: 0 }}px;
+    padding-bottom: {{ section.settings.padding_bottom | times: 0.75 | round: 0 }}px;
+  }
+  @media screen and (min-width: 750px) {
+    .section-{{ section.id }}-padding {
+      padding-top: {{ section.settings.padding_top }}px;
+      padding-bottom: {{ section.settings.padding_bottom }}px;
+    }
+  }
+  .urgency-progress-bar {
+    width: 100%;
+    background-color: #e0e0e0;
+    border-radius: 10px;
+    height: 12px;
+    margin: 10px 0;
+    overflow: hidden;
+  }
+  .urgency-progress-fill {
+    height: 100%;
+    transition: width 0.5s ease-in-out;
+  }
+{%- endstyle -%}
+
+<section class="section-{{ section.id }}-padding">
+  <div class="page-width">
+    <div class="product grid grid--1-col grid--2-col-tablet">
+      
+      {% comment %} معرض الصور {% endcomment %}
+      <div class="grid__item product__media-wrapper">
+        {% render 'product-media-gallery' %}
+      </div>
+
+      {% comment %} معلومات المنتج {% endcomment %}
+      <div class="product__info-wrapper grid__item">
+        <div id="ProductInfo-{{ section.id }}" class="product__info-container">
+          {%- assign product_form_id = 'product-form-' | append: section.id -%}
+
+          {%- for block in section.blocks -%}
+            {%- case block.type -%}
+            
+              
+              {%- when '@app' -%}
+                {% render block %}
+
+              {%- when 'title' -%}
+                <div class="product__title" {{ block.shopify_attributes }}>
+                  <h1 style="margin-bottom: 10px;">{{ product.title | escape }}</h1>
+                </div>
+
+              {%- when 'price' -%}
+                <div id="price-{{ section.id }}" role="status" {{ block.shopify_attributes }}>
+                  {%- render 'price', product: product, use_variant: true, show_badges: true -%}
+                </div>
+
+              {%- when 'urgency_bar' -%}
+                {%- if product.selected_or_first_available_variant.inventory_management == 'shopify' -%}
+                  {%- assign qty = product.selected_or_first_available_variant.inventory_quantity -%}
+                  {%- if qty > 0 -%}
+                    <div class="urgency-bar-container" {{ block.shopify_attributes }}>
+                      <p style="margin: 0; font-weight: bold; color: {{ block.settings.text_color }};">
+                        {{ block.settings.urgency_text | replace: '[count]', qty }}
+                      </p>
+                      <div class="urgency-progress-bar">
+                        {%- assign percentage = qty | times: 100 | divided_by: block.settings.max_stock | at_most: 100 -%}
+                        <div class="urgency-progress-fill" style="width: {{ percentage }}%; background-color: {{ block.settings.bar_color }};"></div>
+                      </div>
+                    </div>
+                  {%- endif -%}
+                {%- endif -%}
+
+              {%- when 'shipping_countdown' -%}
+                <div class="shipping-countdown" {{ block.shopify_attributes }} 
+                     style="padding: 10px; border: 1px dashed #ccc; border-radius: 5px; background: #fdfdfd; margin: 15px 0;">
+                  <span id="countdown-timer-{{ section.id }}">
+                    {{ block.settings.prefix_text }} <b id="timer-val-{{ section.id }}">--:--:--</b> {{ block.settings.suffix_text }}
+                  </span>
+                </div>
+                <script>
+                  function startTimer() {
+                    const cutoff = {{ block.settings.cutoff_hour }};
+                    const now = new Date();
+                    const target = new Date();
+                    target.setHours(cutoff, 0, 0, 0);
+
+                    if (now > target) {
+                      document.getElementById('countdown-timer-{{ section.id }}').innerText = "{{ block.settings.expired_text }}";
+                      return;
+                    }
+
+                    setInterval(() => {
+                      const currentTime = new Date();
+                      const diff = target - currentTime;
+                      const h = Math.floor(diff / 3600000);
+                      const m = Math.floor((diff % 3600000) / 60000);
+                      const s = Math.floor((diff % 60000) / 1000);
+                      document.getElementById('timer-val-{{ section.id }}').innerText = h + "س " + m + "د " + s + "ث";
+                    }, 1000);
+                  }
+                  startTimer();
+                </script>
+
+              {%- when 'variant_picker' -%}
+                {% render 'product-variant-picker', product: product, block: block, product_form_id: product_form_id %}
+
+              {%- when 'buy_buttons' -%}
+                {% render 'buy-buttons', block: block, product: product, product_form_id: product_form_id, section_id: section.id %}
+
+              {%- when 'share' -%}
+                <div class="share-button" {{ block.shopify_attributes }}>
+                   {% render 'share-button', block: block %}
+                </div>
+{%- when 'live_viewers' -%}
+  {%- assign metafield_viewers = product.metafields.custom.live_viewers_count -%}
+  {%- assign final_count = metafield_viewers | default: block.settings.fixed_count -%}
+
+  <div class="live-viewers" {{ block.shopify_attributes }} 
+       style="margin: 15px 0; font-size: 1.2rem; font-weight: 500; color: {{ block.settings.text_color }}; display: flex; align-items: center; gap: 8px;">
+    
+    <span style="position: relative; display: flex; height: 12px; width: 12px;">
+      <span style="animate-ping: absolute; display: inline-flex; height: 100%; width: 100%; border-radius: 9999px; background-color: #22c55e; opacity: 0.75; animation: ping 1s cubic-bezier(0, 0, 0.2, 1) infinite;"></span>
+      <span style="position: relative; display: inline-flex; border-radius: 9999px; height: 12px; width: 12px; background-color: #22c55e;"></span>
+    </span>
+
+    <span>
+      {% comment %} هنا غيرنا المتغير ليقرأ القيمة النهائية {% endcomment %}
+      <strong id="viewer-count-{{ section.id }}" style="font-size: 1.3rem;">
+        {{ final_count }}
+      </strong> 
+      {{ block.settings.text }}
+    </span>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      const isFluctuationEnabled = {{ block.settings.enable_fluctuation }};
+      if (isFluctuationEnabled) {
+        {% comment %} هنا نستخدم final_count لكي يبدأ العداد من الرقم المخصص {% endcomment %}
+        let currentViewers = {{ final_count }};
+        const countElement = document.getElementById('viewer-count-{{ section.id }}');
+        const baseCount = {{ final_count }};
+        
+        setInterval(() => {
+          const change = Math.floor(Math.random() * 3) - 1; 
+          currentViewers = currentViewers + change;
+          
+          if (currentViewers > baseCount + 3) currentViewers = baseCount + 3;
+          if (currentViewers < baseCount - 3) currentViewers = baseCount - 3;
+          if (currentViewers < 1) currentViewers = 1;
+
+          countElement.innerText = currentViewers;
+        }, 4000);
+      }
+    });
+  </script>
+
+  <style>
+    @keyframes ping {
+      75%, 100% { transform: scale(2); opacity: 0; }
+    }
+  </style>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      const min = {{ block.settings.min_viewers }};
+      const max = {{ block.settings.max_viewers }};
+      const countElement = document.getElementById('viewer-count-{{ section.id }}');
+      
+      // توليد رقم عشوائي عند التحميل
+      let currentViewers = Math.floor(Math.random() * (max - min + 1)) + min;
+      countElement.innerText = currentViewers;
+
+      // تغيير الرقم بشكل بسيط كل 5 ثوانٍ ليوحي بالواقعية
+      setInterval(() => {
+        const change = Math.floor(Math.random() * 3) - 1; // يعطي -1 أو 0 أو 1
+        currentViewers = Math.max(min, Math.min(max, currentViewers + change));
+        countElement.innerText = currentViewers;
+      }, 5000);
+    });
+  </script>
+  {%- when 'trust_badges' -%}
+  <div class="trust-badges-container" {{ block.shopify_attributes }}>
+    <div class="trust-badge-item">
+      <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none"><path d="M5 13l4 4L19 7"></path></svg>
+      <span>{{ block.settings.text_1 }}</span>
+    </div>
+    <div class="trust-badge-item">
+      <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+      <span>{{ block.settings.text_2 }}</span>
+    </div>
+    <div class="trust-badge-item">
+      <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+      <span>{{ block.settings.text_3 }}</span>
+    </div>
+  </div>
+{%- when 'stock_bar' -%}
+  {%- liquid
+    # 1. جلب القيم وتحويلها لأرقام صريحة
+    assign current_stock = product.metafields.custom.fake_stock.value | default: block.settings.default_stock | plus: 0
+    assign max_stock = 20
+    
+    # 2. حساب النسبة المئوية
+    assign percentage = current_stock | times: 100 | divided_by: max_stock
+    
+    if percentage > 100
+      assign percentage = 100
+    elsif percentage < 5 and current_stock > 0
+      assign percentage = 5
+    endif
+
+    # 3. تحديد اللون
+    assign bar_color = '#ef4444'
+    if current_stock > 10
+      assign bar_color = '#10b981'
+    elsif current_stock > 5
+      assign bar_color = '#f59e0b'
+    endif
+  -%}
+
+  <div class="custom-stock-bar-container" 
+       {{ block.shopify_attributes }} 
+       style="margin: 25px 0;">
+    
+    <div class="stock-label" style="font-size: 14px; font-weight: 700; color: {{ bar_color }}; margin-bottom: 8px;">
+      <span>🔥</span> متبقي {{ current_stock }} قطع فقط في المخزون!
+    </div>
+
+    <div class="stock-bar-bg" style="width: 100%; height: 12px; background: #f0f0f0; border-radius: 10px; position: relative; border: 1px solid #e0e0e0; overflow: hidden;">
+      <div class="stock-bar-fill" style="
+        position: absolute;
+        left: 0;
+        top: 0;
+        height: 100%;
+        width: {{ percentage }}% !important;
+        background: {{ bar_color }};
+        border-radius: 10px;
+        display: block !important;
+      "></div>
+    </div>
+  </div>
+
+
+  
+  <style>
+    .trust-badges-container {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 20px 0;
+      padding: 15px;
+      background-color: #f8f9fa;
+      border-radius: 8px;
+    }
+    .trust-badge-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      flex: 1;
+      font-size: 11px;
+      font-weight: bold;
+      color: #333;
+    }
+    .trust-badge-item svg {
+      margin-bottom: 8px;
+      color: {{ block.settings.icon_color }};
+    }
+    @media (max-width: 749px) {
+      .trust-badges-container {
+        flex-wrap: wrap;
+      }
+      .trust-badge-item {
+        min-width: 30%;
+      }
+    }
+  </style>
+
+            {%- endcase -%}
+          {%- endfor -%}
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "Product Main Page",
+  "tag": "section",
+  "class": "section",
+  "settings": [
+    {
+      "type": "range",
+      "id": "padding_top",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "label": "Padding Top",
+      "default": 36
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "label": "Padding Bottom",
+      "default": 36
+    }
+  ],
+  "blocks": [
+    {
+  
+  "type": "stock_bar",
+  "name": "Stock Bar",
+  "settings": [
+    {
+      "type": "number",
+      "id": "default_stock",
+      "label": "Default Stock",
+      "default": 10
+    }
+  ]
+},
+    {
+  "type": "trust_badges",
+  "name": "Trust Badges",
+  "limit": 1,
+  "settings": [
+    { "type": "color", "id": "icon_color", "label": "Icons Color", "default": "#121212" },
+    { "type": "text", "id": "text_1", "label": "Badge 1", "default": "ضمان الجودة" },
+    { "type": "text", "id": "text_2", "label": "Badge 2", "default": "شحن سريع" },
+    { "type": "text", "id": "text_3", "label": "Badge 3", "default": "دفع آمن" }
+  ]
+},
+    {
+  "type": "live_viewers",
+  "name": "Live Viewers",
+  "limit": 1,
+  "settings": [
+    { "type": "text", "id": "text", "label": "Text", "default": "people are viewing this right now" },
+    { "type": "color", "id": "text_color", "label": "Text Color", "default": "#4b5563" },
+    { 
+      "type": "number", 
+      "id": "fixed_count", 
+      "label": "Number of Viewers", 
+      "default": 15,
+      "info": "This number will be displayed to customers."
+    },
+    {
+      "type": "checkbox",
+      "id": "enable_fluctuation",
+      "label": "Enable Slight Fluctuation",
+      "default": true,
+      "info": "If checked, the number will change slightly (e.g., 15 -> 16 -> 14) to look realistic."
+    }
+  ]
+},
+    { "type": "@app" },
+    { "type": "title", "name": "Product Title", "limit": 1 },
+    { "type": "price", "name": "Price", "limit": 1 },
+    { "type": "quantity_selector", "name": "Quantity Selector", "limit": 1 },
+    { "type": "variant_picker", "name": "Variant Picker", "limit": 1 },
+    { "type": "buy_buttons", "name": "Buy Buttons", "limit": 1 },
+    { "type": "description", "name": "Description", "limit": 1 },
+    { "type": "share", "name": "Share", "limit": 1 },
+    { "type": "text", "name": "Text", "settings": [
+        { "type": "inline_richtext", "id": "text", "default": "Text block", "label": "Text" }
+      ] 
+    },
+    {
+  "type": "urgency_bar",
+  "name": "Urgency Stock Bar",
+  "settings": [
+    {
+      "type": "text",
+      "id": "urgency_text",
+      "label": "Text (use [count])",
+      "default": "🔥 Hurry! Only [count] left in stock"
+    },
+    {
+      "type": "color",
+      "id": "bar_color",
+      "label": "Bar Color",
+      "default": "#ff0000"
+    },
+    {
+      "type": "color",
+      "id": "text_color",
+      "label": "Text Color",
+      "default": "#000000"
+    },
+    {
+      "type": "range",
+      "id": "max_stock",
+      "min": 1,
+      "max": 100,
+      "step": 1,
+      "label": "Max stock for bar width",
+      "default": 20
+    }
+  ]
+},
+    {
+      "type": "shipping_countdown",
+      "name": "Shipping Countdown",
+      "settings": [
+        { "type": "range", "id": "cutoff_hour", "min": 1, "max": 23, "step": 1, "label": "Cutoff Hour (24h format)", "default": 16 },
+        { "type": "text", "id": "prefix_text", "label": "Text Before Timer", "default": "📦 Order within" },
+        { "type": "text", "id": "suffix_text", "label": "Text After Timer", "default": "to ship today!" },
+        { "type": "text", "id": "expired_text", "label": "Message after cutoff", "default": "Ships tomorrow morning" }
+      ]
+    }
+  ]
+}
+{% endschema %}
